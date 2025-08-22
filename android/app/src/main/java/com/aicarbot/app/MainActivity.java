@@ -43,7 +43,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     private MaterialButton helpButton;
     private LinearLayout voiceAnimation;
     private View connectionStatus;
-    private SpeechRecognizer speechRecognizer;
+    private VoiceProcessor voiceProcessor;
     private TextToSpeech textToSpeech;
     private boolean isListening = false;
     
@@ -218,113 +218,60 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             return;
         }
         
-        // Initialize speech recognizer
+        // Initialize voice processor with improved handling
         try {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
-            speechRecognizer.setRecognitionListener(new RecognitionListener() {
+            voiceProcessor = VoiceProcessor.getInstance(this);
+            voiceProcessor.setListener(new VoiceProcessor.VoiceProcessorListener() {
                 @Override
-                public void onResults(Bundle results) {
-                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (matches != null && !matches.isEmpty()) {
-                        String command = matches.get(0);
-                        Log.d(TAG, "=== SPEECH RECOGNIZED: \"" + command + "\"");
-                        Log.d(TAG, "=== All matches: " + matches.toString());
-                        runOnUiThread(() -> {
-                            showVoiceAnimation(false);
-                            isListening = false;
-                            processCommand(command);
-                        });
-                    } else {
-                        Log.e(TAG, "=== NO SPEECH MATCHES RETURNED!");
-                        runOnUiThread(() -> {
-                            statusText.setText("No speech detected. Please try again!");
-                            showVoiceAnimation(false);
-                            isListening = false;
-                        });
-                    }
+                public void onVoiceReady() {
+                    statusText.setText("🎤 Listening... Say something!");
+                    showVoiceAnimation(true);
                 }
                 
-                @Override 
-                public void onReadyForSpeech(Bundle params) {
-                    runOnUiThread(() -> {
-                        statusText.setText("🎤 Listening... Say something!");
-                        showVoiceAnimation(true);
-                    });
+                @Override
+                public void onVoiceStart() {
+                    statusText.setText("🗣️ Speaking detected...");
                 }
                 
-                @Override 
-                public void onBeginningOfSpeech() {
-                    runOnUiThread(() -> statusText.setText("🗣️ Speaking detected..."));
+                @Override
+                public void onVoiceResult(String result) {
+                    Log.d(TAG, "=== SPEECH RECOGNIZED: \"" + result + "\"");
+                    showVoiceAnimation(false);
+                    isListening = false;
+                    processCommand(result);
                 }
                 
-                @Override 
-                public void onEndOfSpeech() {
-                    runOnUiThread(() -> {
-                        statusText.setText("🤖 Processing your command...");
-                        showVoiceAnimation(false);
-                    });
+                @Override
+                public void onVoiceError(String error) {
+                    Log.e(TAG, "=== VOICE ERROR: " + error);
+                    statusText.setText("Voice error: " + error + "\n\nTap below to speak!");
+                    showVoiceAnimation(false);
+                    isListening = false;
                 }
                 
-                @Override 
-                public void onError(int error) {
-                    String errorMessage = getErrorText(error);
-                    runOnUiThread(() -> {
-                        statusText.setText("Voice error: " + errorMessage + "\n\nTap below to speak!");
-                        showVoiceAnimation(false);
-                        isListening = false;
-                        
-                        // Don't auto-fallback - just show the error
-                        // This was causing ALL commands to become "Hello my car"!
-                    });
+                @Override
+                public void onPartialResult(String partial) {
+                    Log.d(TAG, "=== PARTIAL RESULT: \"" + partial + "\"");
+                    statusText.setText("Hearing: \"" + partial + "\"...");
                 }
-                
-                @Override 
-                public void onRmsChanged(float rmsdB) {
-                    // Log.v(TAG, "RMS changed: " + rmsdB);
-                }
-                
-                @Override 
-                public void onBufferReceived(byte[] buffer) {}
-                
-                @Override 
-                public void onPartialResults(Bundle partialResults) {
-                    ArrayList<String> partialMatches = partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-                    if (partialMatches != null && !partialMatches.isEmpty()) {
-                        String partial = partialMatches.get(0);
-                        Log.d(TAG, "=== PARTIAL RESULT: \"" + partial + "\"");
-                        runOnUiThread(() -> statusText.setText("Hearing: \"" + partial + "\"..."));
-                    }
-                }
-                
-                @Override 
-                public void onEvent(int eventType, Bundle params) {}
             });
+            
+            Log.d(TAG, "Voice processor initialized successfully");
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize speech recognizer", e);
-            statusText.setText("Speech recognizer initialization failed.\nUsing demo mode.");
+            Log.e(TAG, "Failed to initialize voice processor", e);
+            statusText.setText("Voice processor initialization failed.\nUsing demo mode.");
         }
     }
     
     private void startListening() {
         if (isListening) return;
         
-        if (speechRecognizer != null && SpeechRecognizer.isRecognitionAvailable(this)) {
-            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
-            intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Say something to CarBot");
-            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
-            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            // Remove the timeout settings - they might be causing immediate cutoff
-            // intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500);
-            // intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000);
-            
+        if (voiceProcessor != null && SpeechRecognizer.isRecognitionAvailable(this)) {
             statusText.setText("Starting voice recognition...");
             isListening = true;
-            speechRecognizer.startListening(intent);
+            voiceProcessor.startListening();
         } else {
             statusText.setText("Voice recognition not available!\n\nPlease check:\n• Google app is installed\n• Speech services are enabled\n• Microphone permission granted");
-            // Don't auto-fallback anymore
         }
     }
     
@@ -507,8 +454,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             textToSpeech.stop();
             textToSpeech.shutdown();
         }
-        if (speechRecognizer != null) {
-            speechRecognizer.destroy();
+        if (voiceProcessor != null) {
+            voiceProcessor.destroy();
         }
     }
     

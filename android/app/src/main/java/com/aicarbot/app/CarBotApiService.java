@@ -13,7 +13,7 @@ public class CarBotApiService {
     // Backend server configuration
     private static final String BASE_URL = "http://localhost:3000";
     private static final String DEVICE_URL = "http://10.0.2.2:3000"; // Android emulator
-    private static final String LOCAL_URL = "http://192.168.1.125:3000"; // Your Mac's IP
+    private static final String LOCAL_URL = "http://192.168.2.55:3000"; // Your Mac's IP
     
     private final OkHttpClient client;
     private final Gson gson;
