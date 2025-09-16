@@ -20,6 +20,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" />
     <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
     <uses-permission android:name="android.permission.MODIFY_PHONE_STATE" />
@@ -34,6 +35,9 @@
     <uses-permission android:name="android.permission.CAPTURE_AUDIO_OUTPUT" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    
+    <!-- Audio processing permissions for enhanced voice recognition -->
+    <uses-permission android:name="android.permission.AUDIO_SETTINGS" />
     
     <!-- Car microphone button support -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -69,12 +73,25 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTop" />
+
+        <!-- Audio Test Activity -->
+        <activity
+            android:name=".AudioTestActivity"
+            android:exported="false"
+            android:label="Audio Test" />
+            
+        <!-- Settings Activity -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="Settings" />
+
+        <!-- Simple Voice Test Activity -->
+        <activity
+            android:name=".SimpleVoiceTest"
+            android:exported="false"
+            android:label="Simple Voice Test" />
 
         <!-- MediaSession Service for Android Auto -->
         <service
@@ -84,6 +101,21 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Android Auto Car App Service (Automotive UI via templates host) -->
+        <service
+            android:name=".car.AiCarBotService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+            </intent-filter>
+        </service>
+
+        <!-- Foreground wake word service -->
+        <service
+            android:name=".WakeWordService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         
         <!-- Media button receiver -->
         <receiver 

@@ -15,6 +15,17 @@ android {
         versionName "1.0.10"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Inject Picovoice key from environment or Gradle property into BuildConfig
+        def pvKey = System.getenv("PICOVOICE_ACCESS_KEY")
+        if (pvKey == null || pvKey.trim().isEmpty()) {
+            if (project.hasProperty('PICOVOICE_ACCESS_KEY')) {
+                pvKey = project.getProperty('PICOVOICE_ACCESS_KEY')
+            } else {
+                pvKey = ""
+            }
+        }
+        buildConfigField "String", "PICOVOICE_ACCESS_KEY", '"' + pvKey.replace('"', '\\"') + '"'
     }
 
     signingConfigs {
@@ -61,6 +72,10 @@ android {
     kotlinOptions {
         jvmTarget = '1.8'
     }
+
+    buildFeatures {
+        buildConfig true
+    }
 }
 
 dependencies {
@@ -99,9 +114,9 @@ dependencies {
     implementation 'org.tensorflow:tensorflow-lite:2.14.0'
     implementation 'org.tensorflow:tensorflow-lite-support:0.4.4'
     
-    // Picovoice Wake Word Detection - Temporarily disabled for build
-    // implementation 'ai.picovoice:porcupine-android:3.0.2'
-    // implementation 'ai.picovoice:android-voice-processor:1.2.1'
+    // Picovoice Wake Word Detection
+    implementation 'ai.picovoice:porcupine-android:3.0.1'
+    implementation 'ai.picovoice:android-voice-processor:1.0.2'
     
     // JSON Processing for AI responses
     implementation 'org.json:json:20230227'

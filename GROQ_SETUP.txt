@@ -1,0 +1,14 @@
+# Quick Groq Setup
+
+1. Get your free API key from https://console.groq.com/
+
+2. Update .env:
+   AI_PROVIDER=groq
+   GROQ_API_KEY=gsk_your_actual_key_here
+
+3. Groq is now your main LLM!
+
+Benefits:
+- 10x faster than GPT-3.5
+- Free tier: 30 requests/minute
+- Models: Llama 3 70B, Mixtral, etc.

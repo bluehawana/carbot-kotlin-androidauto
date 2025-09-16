@@ -198,7 +198,7 @@ Backend CarBot System (AI processing)
 #### 1. Backend Setup
 ```bash
 # Start CarBot backend
-cd /Users/bluehawana/Projects/carbot-js-ai-androidauto
+cd /Users/bluehawana/Projects/carbot-kotlin-ai-androidauto
 npm install
 npm start
 

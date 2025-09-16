@@ -14,6 +14,7 @@ public class CarBotApiService {
     private static final String BASE_URL = "http://localhost:3000";
     private static final String DEVICE_URL = "http://10.0.2.2:3000"; // Android emulator
     private static final String LOCAL_URL = "http://192.168.2.55:3000"; // Your Mac's IP
+    private static final String CF_WORKER_URL = "https://carbot-worker.YOUR_USERNAME.workers.dev"; // Cloudflare Worker
     
     private final OkHttpClient client;
     private final Gson gson;
@@ -54,7 +55,7 @@ public class CarBotApiService {
         );
         
         // Try multiple server URLs
-        tryMultipleUrls(new String[]{serverUrl, DEVICE_URL, LOCAL_URL}, 
+        tryMultipleUrls(new String[]{serverUrl, CF_WORKER_URL, DEVICE_URL, LOCAL_URL}, 
             "/api/voice-command", body, callback);
     }
     
@@ -70,14 +71,14 @@ public class CarBotApiService {
             MediaType.parse("application/json")
         );
         
-        tryMultipleUrls(new String[]{serverUrl, DEVICE_URL, LOCAL_URL}, 
+        tryMultipleUrls(new String[]{serverUrl, CF_WORKER_URL, DEVICE_URL, LOCAL_URL}, 
             "/api/wake-word", body, callback);
     }
     
     public void checkHealth(ApiCallback callback) {
         Log.d(TAG, "Checking server health");
         
-        tryMultipleUrls(new String[]{serverUrl, DEVICE_URL, LOCAL_URL}, 
+        tryMultipleUrls(new String[]{serverUrl, CF_WORKER_URL, DEVICE_URL, LOCAL_URL}, 
             "/health", null, callback);
     }
     

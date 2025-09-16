@@ -1,0 +1,96 @@
+
+#################################################
+#                                               #
+#      LOADING WAKE WORD DETECTOR MODULE        #
+#                                               #
+#################################################
+
+
++++++++++++++++++++++++++++++++++++++++++
++                                       +
++   LOADING OPTIMIZED EDGE TTS SERVICE   +
++                                       +
++++++++++++++++++++++++++++++++++++++++++
+
+
++++++++++++++++++++++++++++++++++++++++++
++                                       +
++    LOADING MICROSOFT EDGE TTS SERVICE  +
++                                       +
++++++++++++++++++++++++++++++++++++++++++
+
+🚀 CarBot - Advanced AI Voice Assistant for Android Auto
+=========================================================
+🎯 Features: VAD, Function Calling, Real-time Audio, Visual Feedback
+🤖 Inspired by onju-voice architecture for superior performance
+
+🔍 Checking environment variables...
+🤖 Using AI Provider: GROQ
+[WakeWordDetector CONSTRUCTOR] Creating new instance...
+[WakeWordDetector CONSTRUCTOR] Instance created.
+[OptimizedTTS] Creating optimized Edge TTS service...
+[EdgeTTS] Creating Microsoft Edge TTS service...
+🚗 Starting CarBot Advanced AI System...
+🎯 Target: Android Auto Platform
+🎤 Advanced Voice Recognition: Wake Word + VAD
+🤖 AI Provider: groq
+⚡ Features: Function Calling, Real-time Audio, Visual Feedback
+[WakeWordDetector] Initializing...
+[WakeWordDetector] Using AccessKey: ep2tl...
+[WakeWordDetector] Checking for model at: /Users/bluehawana/Projects/carbot-kotlin-ai-androidauto/models/Hello-My-Car_en_mac_v3_0_0.ppn
+[WakeWordDetector] Wake word model found.
+[WakeWordDetector] Attempting to create Porcupine instance...
+[WakeWordDetector] Porcupine instance created successfully.
+[WakeWordDetector] Initializing audio recorder...
+[WakeWordDetector] Frame length required: 512
+[WakeWordDetector] Available audio devices: [ 'MacBook Pro Microphone', 'Microsoft Teams Audio' ]
+[WakeWordDetector] Using audio device index 0: MacBook Pro Microphone
+[WakeWordDetector] Audio recorder initialized with default device.
+Wake word detector initialized successfully
+🎵 UDP audio server listening on port 8082
+[WakeWordDetector] Starting audio recorder...
+[WakeWordDetector] Audio recorder started successfully
+Started listening for wake word: "Hello My Car"
+⚠️  Audio recorder not returning frames - likely microphone permission issue
+🔄 Falling back to fallback detection mode
+Stopped listening for wake word
+🔄 Initializing fallback wake word detection...
+
+🚫 Microphone access not available from Terminal.
+
+💡 SOLUTIONS:
+   ┌─ Option 1: API Trigger ─────────────────────────┐
+   │ curl -X POST http://localhost:3000/api/wake-word │
+   └─────────────────────────────────────────────────┘
+
+   ┌─ Option 2: Browser Trigger ─────────────────────┐
+   │ Open: http://localhost:3000/test-wake-word       │
+   └─────────────────────────────────────────────────┘
+
+   ┌─ Option 3: Auto Demo (every 30s) ───────────────┐
+   │ Just wait and system will auto-trigger          │
+   └─────────────────────────────────────────────────┘
+
+   ┌─ Option 4: Native App (Future) ─────────────────┐
+   │ Run as Electron app for real microphone access  │
+   └─────────────────────────────────────────────────┘
+
+✅ Fallback detection initialized
+Started listening for wake word: "Hello My Car"
+🎤 Audio streaming started
+🚗 Mode changed: idle → idle
+🚗 CarBot System Integration initialized
+🚗 Car system integration ready
+🔍 Testing system connections...
+🤖 Generating response with groq (attempt 1/2)
+/Users/bluehawana/Projects/carbot-kotlin-ai-androidauto/node_modules/@picovoice/pvrecorder-node/dist/errors.js:37
+            return new PvRecorderStatusInvalidStateError(errorMessage);
+                   ^
+
+PvRecorderStatusInvalidStateError: PvRecorder failed to read audio data frame.
+    at pvRecorderStatusToException (/Users/bluehawana/Projects/carbot-kotlin-ai-androidauto/node_modules/@picovoice/pvrecorder-node/dist/errors.js:37:20)
+    at Timeout._onTimeout (/Users/bluehawana/Projects/carbot-kotlin-ai-androidauto/node_modules/@picovoice/pvrecorder-node/dist/pv_recorder.js:105:49)
+    at listOnTimeout (node:internal/timers:594:17)
+    at process.processTimers (node:internal/timers:529:7)
+
+Node.js v22.12.0

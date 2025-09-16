@@ -1,20 +1,30 @@
 #!/bin/bash
 
-# 🚗 CarBot Pure Android Auto Launcher
-# No web interface - Direct terminal integration
-# Designed for Linus Torvalds review
+# 🚗 CarBot Android Auto Launcher
+# Enhanced with Gemini AI Support
 
-echo "🚗 CarBot Android Auto - Pure Terminal Mode"
+echo "🚗 CarBot Android Auto - AI Voice Assistant"
 echo "═══════════════════════════════════════════════"
-echo "⚡ Starting backend services..."
+echo ""
+
+# Colors
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m'
 
 # Load environment variables from .env file
 if [ -f .env ]; then
     export $(cat .env | grep -v '^#' | xargs)
-    echo "✅ Environment variables loaded from .env"
+    echo -e "${GREEN}✅ Environment variables loaded${NC}"
+    echo "   AI Provider: $AI_PROVIDER"
+    if [ "$AI_PROVIDER" = "gemini" ] && [ ! -z "$GEMINI_API_KEY" ]; then
+        echo -e "   Gemini API: ${GREEN}✅ Configured${NC}"
+    fi
 else
-    echo "⚠️ No .env file found. Please copy .env.example to .env and set your API keys"
-    echo "Required variables: GROQ_API_KEY, PICOVOICE_ACCESS_KEY"
+    echo -e "${RED}❌ No .env file found${NC}"
+    echo "   Please copy .env.example to .env and set your API keys"
+    exit 1
 fi
 
 export NODE_ENV="production"

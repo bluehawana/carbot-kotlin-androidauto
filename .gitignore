@@ -40,3 +40,4 @@ service-account-*.json
 # Temporary files
 *.tmp
 *.temp
+node_modules

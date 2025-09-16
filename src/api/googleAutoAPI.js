@@ -1,326 +1,329 @@
 const express = require('express');
-const { Server } = require("socket.io");
+const { Server } = require('socket.io');
 const http = require('http');
 const cors = require('cors');
 const helmet = require('helmet');
 const path = require('path');
 
 class GoogleAutoAPI {
-    constructor(carSystem, options = {}) {
-        this.carSystem = carSystem;
-        this.app = express();
-        this.port = options.port || process.env.PORT || 3000;
-        this.server = http.createServer(this.app);
-        this.io = new Server(this.server, {
-            cors: {
-                origin: ["http://localhost:3000", "https://your-car-app.com"],
-                credentials: true
-            }
-        });
-        this.setupMiddleware();
-        this.setupRoutes();
-        this.setupSocketIO();
-    }
+  constructor(carSystem, options = {}) {
+    this.carSystem = carSystem;
+    this.app = express();
+    this.port = options.port || process.env.PORT || 3000;
+    this.server = http.createServer(this.app);
+    this.io = new Server(this.server, {
+      cors: {
+        origin: ['http://localhost:3000', 'https://your-car-app.com'],
+        credentials: true
+      }
+    });
+    this.setupMiddleware();
+    this.setupRoutes();
+    this.setupSocketIO();
 
-    setupSocketIO() {
-        this.io.on('connection', (socket) => {
-            console.log('🔌 Conversation dialog connected');
+    // Track wake-word popups; voice reply on wake is disabled per UX
+    this.lastWakeReplyTs = 0;
+    this.wakeReplyCooldownMs = parseInt(process.env.WAKE_WORD_REPLY_COOLDOWN || '4000', 10);
+  }
 
-            // Send current status when client connects
-            socket.emit('status', {
-                icon: '🎤',
-                text: 'Ready - Say "Hello My Car"'
-            });
+  setupSocketIO() {
+    this.io.on('connection', (socket) => {
+      console.log('🔌 Conversation dialog connected');
 
-            socket.on('disconnect', () => {
-                console.log('🔌 Conversation dialog disconnected');
-            });
-        });
-    }
+      // Send current status when client connects
+      socket.emit('status', {
+        icon: '🎤',
+        text: 'Ready - Say "Hello My Car"'
+      });
+
+      socket.on('disconnect', () => {
+        console.log('🔌 Conversation dialog disconnected');
+      });
+    });
+  }
     
-    // Broadcast Android Auto popup notifications
-    broadcastAndroidAutoPopup(type, message, duration = 5000) {
-        const popupData = {
-            type: type, // 'bot_speech', 'stt_text', 'status'
-            message: message,
-            duration: duration,
-            timestamp: new Date().toISOString()
-        };
+  // Broadcast Android Auto popup notifications
+  broadcastAndroidAutoPopup(type, message, duration = 5000) {
+    const popupData = {
+      type: type, // 'bot_speech', 'stt_text', 'status'
+      message: message,
+      duration: duration,
+      timestamp: new Date().toISOString()
+    };
         
-        // Send to Android Auto MediaBrowserService
-        if (this.io) {
-            this.io.emit('android_auto_popup', popupData);
-        }
-        
-        console.log(`📱 Android Auto Popup [${type}]: "${message}"`);
+    // Send to Android Auto MediaBrowserService
+    if (this.io) {
+      this.io.emit('android_auto_popup', popupData);
     }
+        
+    console.log(`📱 Android Auto Popup [${type}]: "${message}"`);
+  }
     
-    broadcastStatus(icon, text) {
-        if (this.io) {
-            this.io.emit('status', {
-                icon: icon,
-                text: text,
-                timestamp: new Date().toISOString()
-            });
-        }
+  broadcastStatus(icon, text) {
+    if (this.io) {
+      this.io.emit('status', {
+        icon: icon,
+        text: text,
+        timestamp: new Date().toISOString()
+      });
     }
+  }
 
-    setupMiddleware() {
-        // Configure helmet with relaxed CSP for conversation dialog
-        this.app.use(helmet({
-            contentSecurityPolicy: {
-                directives: {
-                    defaultSrc: ["'self'"],
-                    scriptSrc: ["'self'", "'unsafe-inline'"],
-                    scriptSrcAttr: ["'unsafe-inline'"],
-                    styleSrc: ["'self'", "'unsafe-inline'", "https:"],
-                    imgSrc: ["'self'", "data:"],
-                    connectSrc: ["'self'", "ws:", "wss:"],
-                    fontSrc: ["'self'", "https:", "data:"],
-                },
-            },
-        }));
+  setupMiddleware() {
+    // Configure helmet with relaxed CSP for conversation dialog
+    this.app.use(helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ['\'self\''],
+          scriptSrc: ['\'self\'', '\'unsafe-inline\''],
+          scriptSrcAttr: ['\'unsafe-inline\''],
+          styleSrc: ['\'self\'', '\'unsafe-inline\'', 'https:'],
+          imgSrc: ['\'self\'', 'data:'],
+          connectSrc: ['\'self\'', 'ws:', 'wss:'],
+          fontSrc: ['\'self\'', 'https:', 'data:'],
+        },
+      },
+    }));
         
-        this.app.use(cors({
-            origin: ['http://localhost:3000', 'https://your-car-app.com'],
-            credentials: true
-        }));
-        this.app.use(express.json({ limit: '10mb' }));
-        this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-    }
+    this.app.use(cors({
+      origin: ['http://localhost:3000', 'https://your-car-app.com'],
+      credentials: true
+    }));
+    this.app.use(express.json({ limit: '10mb' }));
+    this.app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  }
 
-    async initializeServices() {
+  async initializeServices() {
+    try {
+      // Validate required API keys
+      this.validateAPIKeys();
+
+      // Initialize wake word detector
+      this.wakeWordDetector = new WakeWordDetector(
+        process.env.PICOVOICE_ACCESS_KEY,
+        parseFloat(process.env.WAKE_WORD_SENSITIVITY) || 0.5
+      );
+
+      // Initialize audio services
+      this.audioRecorder = new AudioRecorder({
+        sampleRate: parseInt(process.env.AUDIO_SAMPLE_RATE) || 16000,
+        channels: parseInt(process.env.AUDIO_CHANNELS) || 1
+      });
+
+      this.speechRecognition = new SpeechRecognition();
+      this.textToSpeech = new TextToSpeech();
+            
+      // Initialize local Whisper STT service
+      this.localSTT = new WhisperSTTService();
+      this.useLocalSTT = process.env.USE_WHISPER_STT === 'true';
+
+      // Initialize conversation handler
+      this.conversationHandler = new ConversationHandler({
+        apiKey: process.env.OPENAI_API_KEY
+      });
+
+      this.intentRecognition = new IntentRecognition();
+
+      // Set up wake word detection
+      const initialized = await this.wakeWordDetector.initialize();
+      if (initialized) {
+        this.wakeWordDetector.onWakeWord(() => {
+          console.log('Wake word detected: "Hello My Car"');
+          this.handleWakeWord();
+        });
+      } else {
+        console.log('Wake word detector not initialized - using fallback detection');
+      }
+
+      this.wakeWordDetector.startListening();
+
+      // Initialize local STT service if enabled
+      if (this.useLocalSTT) {
         try {
-            // Validate required API keys
-            this.validateAPIKeys();
-
-            // Initialize wake word detector
-            this.wakeWordDetector = new WakeWordDetector(
-                process.env.PICOVOICE_ACCESS_KEY,
-                parseFloat(process.env.WAKE_WORD_SENSITIVITY) || 0.5
-            );
-
-            // Initialize audio services
-            this.audioRecorder = new AudioRecorder({
-                sampleRate: parseInt(process.env.AUDIO_SAMPLE_RATE) || 16000,
-                channels: parseInt(process.env.AUDIO_CHANNELS) || 1
-            });
-
-            this.speechRecognition = new SpeechRecognition();
-            this.textToSpeech = new TextToSpeech();
-            
-            // Initialize local Whisper STT service
-            this.localSTT = new WhisperSTTService();
-            this.useLocalSTT = process.env.USE_WHISPER_STT === 'true';
-
-            // Initialize conversation handler
-            this.conversationHandler = new ConversationHandler({
-                apiKey: process.env.OPENAI_API_KEY
-            });
-
-            this.intentRecognition = new IntentRecognition();
-
-            // Set up wake word detection
-            const initialized = await this.wakeWordDetector.initialize();
-            if (initialized) {
-                this.wakeWordDetector.onWakeWord(() => {
-                    console.log('Wake word detected: "Hello My Car"');
-                    this.handleWakeWord();
-                });
-            } else {
-                console.log('Wake word detector not initialized - using fallback detection');
-            }
-
-            this.wakeWordDetector.startListening();
-
-            // Initialize local STT service if enabled
-            if (this.useLocalSTT) {
-                try {
-                    console.log('🎤 Initializing local Whisper STT service...');
-                    await this.localSTT.initialize();
-                    console.log('✅ Local STT service ready');
-                } catch (error) {
-                    console.error('❌ Failed to initialize local STT:', error.message);
-                    console.log('🔄 Falling back to cloud STT');
-                    this.useLocalSTT = false;
-                }
-            }
-
-            // Set up wake word status monitoring
-            if (this.wakeWordDetector && this.wakeWordDetector.onStatusChange) {
-                this.wakeWordDetector.onStatusChange((statusData) => {
-                    this.currentStatus = statusData.status;
-                    console.log(`🎯 Wake word status: ${statusData.visual.text}`);
-                    
-                    // Broadcast to connected clients
-                    if (this.io) {
-                        this.io.emit('wake_word_status', statusData);
-                    }
-                });
-            }
-
-            console.log('All services initialized successfully');
+          console.log('🎤 Initializing local Whisper STT service...');
+          await this.localSTT.initialize();
+          console.log('✅ Local STT service ready');
         } catch (error) {
-            console.error('Failed to initialize services:', error);
-            // Continue without crashing - some services may still work
+          console.error('❌ Failed to initialize local STT:', error.message);
+          console.log('🔄 Falling back to cloud STT');
+          this.useLocalSTT = false;
         }
-    }
+      }
 
-    validateAPIKeys() {
-        const requiredKeys = ['OPENAI_API_KEY'];
-        const missingKeys = [];
-        const warnings = [];
-
-        // Check required keys
-        for (const key of requiredKeys) {
-            if (!process.env[key]) {
-                missingKeys.push(key);
-            }
-        }
-
-        // Check optional keys
-        if (!process.env.PICOVOICE_ACCESS_KEY) {
-            warnings.push('PICOVOICE_ACCESS_KEY not set - using fallback wake word detection');
-        }
-
-        if (!process.env.GOOGLE_CLOUD_KEY_FILE && !process.env.GOOGLE_CLOUD_PROJECT_ID) {
-            warnings.push('Google Cloud credentials not set - speech services may not work');
-        }
-
-        if (missingKeys.length > 0) {
-            console.error('❌ Missing required API keys:', missingKeys.join(', '));
-            console.error('Please check your .env file and add the missing keys');
-        }
-
-        if (warnings.length > 0) {
-            warnings.forEach(warning => console.warn('⚠️', warning));
-        }
-
-        console.log('✅ API key validation completed');
-    }
-
-    estimateSpeechDuration(text) {
-        // Estimate speech duration at ~220 WPM (natural conversation speed)
-        const words = text.split(' ').length;
-        const durationMs = (words * 270); // 270ms per word for natural speech
-        return Math.max(2000, Math.min(8000, durationMs)); // 2-8 seconds range
-    }
-
-    setupRoutes() {
-        // Health check
-        this.app.get('/health', (req, res) => {
-            res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+      // Set up wake word status monitoring
+      if (this.wakeWordDetector && this.wakeWordDetector.onStatusChange) {
+        this.wakeWordDetector.onStatusChange((statusData) => {
+          this.currentStatus = statusData.status;
+          console.log(`🎯 Wake word status: ${statusData.visual.text}`);
+                    
+          // Broadcast to connected clients
+          if (this.io) {
+            this.io.emit('wake_word_status', statusData);
+          }
         });
-        
-        // Manual wake word trigger for testing/fallback mode
-        this.app.post('/api/wake-word', (req, res) => {
-            try {
-                if (this.carSystem && this.carSystem.triggerWakeWord) {
-                    const success = this.carSystem.triggerWakeWord('api');
-                    
-                    // Show STT text popup for user confirmation
-                    this.broadcastAndroidAutoPopup('stt_text', 'Hello My Car', 2000);
-                    
-                    // Show CarBot response popup after brief delay (reduced timing for better UX)
-                    setTimeout(() => {
-                        this.broadcastAndroidAutoPopup('bot_speech', 'Hello master, what can I do for you today?', 3000);
-                    }, 500); // Reduced from 1000ms to 500ms
-                    
-                    res.json({ 
-                        success: true, 
-                        message: 'Wake word triggered successfully',
-                        timestamp: new Date().toISOString()
-                    });
-                } else {
-                    res.status(500).json({ 
-                        success: false, 
-                        error: 'Car system not available' 
-                    });
-                }
-            } catch (error) {
-                res.status(500).json({ 
-                    success: false, 
-                    error: error.message 
-                });
-            }
-        });
-        
-        // Voice command endpoints (both paths for compatibility)
-        const handleVoiceCommand = (req, res) => {
-            try {
-                const { command } = req.body;
-                if (!command) {
-                    return res.status(400).json({ 
-                        success: false, 
-                        error: 'Command text is required' 
-                    });
-                }
-                
-                console.log(`🎤 Received voice command: "${command}"`);
-                
-                // Show STT text popup immediately
-                this.broadcastAndroidAutoPopup('stt_text', command, 2000);
-                
-                // Process the command through the car system
-                if (this.carSystem) {
-                    this.carSystem.handleVoiceCommand(command)
-                        .then(response => {
-                            // Show CarBot response popup with auto-dismiss based on speech length
-                            const speechDuration = this.estimateSpeechDuration(response.content);
-                            this.broadcastAndroidAutoPopup('bot_speech', response.content, speechDuration);
-                            
-                            res.json({
-                                success: true,
-                                command: command,
-                                response: response.content,
-                                audioResponse: response.audioResponse,
-                                timestamp: new Date().toISOString()
-                            });
-                        })
-                        .catch(error => {
-                            console.error('Voice command processing error:', error);
-                            this.broadcastAndroidAutoPopup('bot_speech', 'Sorry, I encountered an error processing that command.', 3000);
-                            
-                            res.status(500).json({
-                                success: false,
-                                error: error.message
-                            });
-                        });
-                } else {
-                    res.status(500).json({ 
-                        success: false, 
-                        error: 'Car system not available' 
-                    });
-                }
-            } catch (error) {
-                res.status(500).json({ 
-                    success: false, 
-                    error: error.message 
-                });
-            }
-        };
-        
-        this.app.post('/api/voice-command', handleVoiceCommand);
-        this.app.post('/api/voice', handleVoiceCommand); // Android compatibility
+      }
 
-        // Android Auto popup notification endpoint
-        this.app.post('/api/show-popup', (req, res) => {
-            const { type, message, duration } = req.body;
+      console.log('All services initialized successfully');
+    } catch (error) {
+      console.error('Failed to initialize services:', error);
+      // Continue without crashing - some services may still work
+    }
+  }
+
+  validateAPIKeys() {
+    const requiredKeys = ['OPENAI_API_KEY'];
+    const missingKeys = [];
+    const warnings = [];
+
+    // Check required keys
+    for (const key of requiredKeys) {
+      if (!process.env[key]) {
+        missingKeys.push(key);
+      }
+    }
+
+    // Check optional keys
+    if (!process.env.PICOVOICE_ACCESS_KEY) {
+      warnings.push('PICOVOICE_ACCESS_KEY not set - using fallback wake word detection');
+    }
+
+    if (!process.env.GOOGLE_CLOUD_KEY_FILE && !process.env.GOOGLE_CLOUD_PROJECT_ID) {
+      warnings.push('Google Cloud credentials not set - speech services may not work');
+    }
+
+    if (missingKeys.length > 0) {
+      console.error('❌ Missing required API keys:', missingKeys.join(', '));
+      console.error('Please check your .env file and add the missing keys');
+    }
+
+    if (warnings.length > 0) {
+      warnings.forEach(warning => console.warn('⚠️', warning));
+    }
+
+    console.log('✅ API key validation completed');
+  }
+
+  estimateSpeechDuration(text) {
+    // Estimate speech duration at ~220 WPM (natural conversation speed)
+    const words = text.split(' ').length;
+    const durationMs = (words * 270); // 270ms per word for natural speech
+    return Math.max(2000, Math.min(8000, durationMs)); // 2-8 seconds range
+  }
+
+  setupRoutes() {
+    // Health check
+    this.app.get('/health', (req, res) => {
+      res.json({ status: 'healthy', timestamp: new Date().toISOString() });
+    });
+        
+    // Manual wake word trigger for testing/fallback mode
+    this.app.post('/api/wake-word', (req, res) => {
+      try {
+        if (this.carSystem && this.carSystem.triggerWakeWord) {
+          const success = this.carSystem.triggerWakeWord('api');
+          
+          if (success) {
+            // Single visual confirmation only; no voice reply on wake
+            this.broadcastAndroidAutoPopup('stt_text', 'Hello My Car', 1200);
+          } else {
+            console.log('⏱️  Wake-word trigger ignored due to debounce/cooldown');
+          }
             
-            // Broadcast to Android Auto clients
-            this.broadcastAndroidAutoPopup(type, message, duration);
-            
-            res.json({
+          res.json({ 
+            success: true, 
+            message: 'Wake word triggered successfully',
+            timestamp: new Date().toISOString()
+          });
+        } else {
+          res.status(500).json({ 
+            success: false, 
+            error: 'Car system not available' 
+          });
+        }
+      } catch (error) {
+        res.status(500).json({ 
+          success: false, 
+          error: error.message 
+        });
+      }
+    });
+        
+    // Voice command endpoints (both paths for compatibility)
+    const handleVoiceCommand = (req, res) => {
+      try {
+        const { command } = req.body;
+        if (!command) {
+          return res.status(400).json({ 
+            success: false, 
+            error: 'Command text is required' 
+          });
+        }
+                
+        console.log(`🎤 Received voice command: "${command}"`);
+                
+        // Show STT text popup immediately
+        this.broadcastAndroidAutoPopup('stt_text', command, 2000);
+                
+        // Process the command through the car system
+        if (this.carSystem) {
+          this.carSystem.handleVoiceCommand(command)
+            .then(response => {
+              // Show CarBot response popup with auto-dismiss based on speech length
+              const speechDuration = this.estimateSpeechDuration(response.content);
+              this.broadcastAndroidAutoPopup('bot_speech', response.content, speechDuration);
+                            
+              res.json({
                 success: true,
-                type: type,
-                message: message,
+                command: command,
+                response: response.content,
+                audioResponse: response.audioResponse,
                 timestamp: new Date().toISOString()
+              });
+            })
+            .catch(error => {
+              console.error('Voice command processing error:', error);
+              this.broadcastAndroidAutoPopup('bot_speech', 'Sorry, I encountered an error processing that command.', 3000);
+                            
+              res.status(500).json({
+                success: false,
+                error: error.message
+              });
             });
+        } else {
+          res.status(500).json({ 
+            success: false, 
+            error: 'Car system not available' 
+          });
+        }
+      } catch (error) {
+        res.status(500).json({ 
+          success: false, 
+          error: error.message 
         });
+      }
+    };
         
-        // Legacy test interface
-        this.app.get('/test-wake-word', (req, res) => {
-            res.send(`
+    this.app.post('/api/voice-command', handleVoiceCommand);
+    this.app.post('/api/voice', handleVoiceCommand); // Android compatibility
+
+    // Android Auto popup notification endpoint
+    this.app.post('/api/show-popup', (req, res) => {
+      const { type, message, duration } = req.body;
+            
+      // Broadcast to Android Auto clients
+      this.broadcastAndroidAutoPopup(type, message, duration);
+            
+      res.json({
+        success: true,
+        type: type,
+        message: message,
+        timestamp: new Date().toISOString()
+      });
+    });
+        
+    // Legacy test interface
+    this.app.get('/test-wake-word', (req, res) => {
+      res.send(`
 <!DOCTYPE html>
 <html>
 <head>
@@ -520,21 +523,21 @@ class GoogleAutoAPI {
 </body>
 </html>
             `);
-        });
-    }
+    });
+  }
 
-    start() {
-        this.server.listen(this.port, () => {
-            console.log(`CarBot API server running on port ${this.port}`);
-        });
-    }
+  start() {
+    this.server.listen(this.port, () => {
+      console.log(`CarBot API server running on port ${this.port}`);
+    });
+  }
 
-    stop() {
-        if (this.wakeWordDetector) {
-            this.wakeWordDetector.destroy();
-        }
-        console.log('CarBot API server stopped');
+  stop() {
+    if (this.wakeWordDetector) {
+      this.wakeWordDetector.destroy();
     }
+    console.log('CarBot API server stopped');
+  }
 }
 
 module.exports = GoogleAutoAPI;

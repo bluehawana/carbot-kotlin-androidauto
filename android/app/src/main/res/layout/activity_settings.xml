@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cloud AI Settings"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:paddingBottom="12dp"/>
+
+    <EditText
+        android:id="@+id/inputApiKey"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Enter Groq API Key"
+        android:inputType="textPassword"
+        android:autofillHints="password"
+        android:importantForAutofill="yes"/>
+
+    <EditText
+        android:id="@+id/inputModel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Model (optional, default: llama-3.1-70b-versatile)"
+        android:layout_marginTop="12dp"
+        android:inputType="text"/>
+
+    <EditText
+        android:id="@+id/inputPvKey"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Picovoice Access Key (for wake word)"
+        android:layout_marginTop="12dp"
+        android:inputType="textPassword"/>
+
+    <EditText
+        android:id="@+id/inputServerUrl"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Server URL (optional, e.g. https://carvoicebot.yourname.workers.dev)"
+        android:layout_marginTop="12dp"
+        android:inputType="textUri"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Wake Word Sensitivity"
+        android:layout_marginTop="12dp"/>
+
+    <SeekBar
+        android:id="@+id/seekSensitivity"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:max="100"/>
+
+    <Button
+        android:id="@+id/btnSave"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Save"
+        android:layout_marginTop="16dp"/>
+
+</LinearLayout>

@@ -13,7 +13,7 @@ Since Android Studio already has microphone access, you can run CarBot from with
 2. **Open Terminal in Android Studio** (View → Tool Windows → Terminal)
 3. **Navigate to project directory:**
    ```bash
-   cd /Users/bluehawana/Projects/carbot-js-ai-androidauto
+   cd /Users/bluehawana/Projects/carbot-kotlin-ai-androidauto
    ```
 4. **Run CarBot with microphone access:**
    ```bash

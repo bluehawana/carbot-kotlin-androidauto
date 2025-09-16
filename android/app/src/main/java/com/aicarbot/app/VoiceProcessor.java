@@ -56,7 +56,25 @@ public class VoiceProcessor implements RecognitionListener {
                 return;
             }
             
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context);
+            // Create speech recognizer based on availability
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                // Try on-device recognizer for Android 12+
+                try {
+                    speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context);
+                    if (speechRecognizer != null) {
+                        Log.d(TAG, "Using on-device speech recognizer");
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "On-device recognizer not available: " + e.getMessage());
+                }
+            }
+            
+            // Fallback to regular recognizer
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context);
+                Log.d(TAG, "Using default speech recognizer");
+            }
+            
             speechRecognizer.setRecognitionListener(this);
             Log.d(TAG, "SpeechRecognizer initialized successfully");
         } catch (Exception e) {
@@ -90,20 +108,26 @@ public class VoiceProcessor implements RecognitionListener {
 
         try {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            
+            // Use free form model for better general recognition
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
             intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             
-            // Use Google app for speech recognition
-            // Comment out package restriction to allow system to choose the best recognizer
-            // intent.setPackage("com.google.android.googlequicksearchbox");
+            // Lower speech detection thresholds for better sensitivity
+            intent.putExtra("android.speech.extra.AUDIO_SENSITIVITY", 1);
+            intent.putExtra("android.speech.extra.AUDIO_SOURCE", android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION);
             
-            // Optimized timeout settings for better recognition
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000);
+            // Optimize for car environment
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500);
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000);
-            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1000);
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500);
+            
+            // Disable sound suppression that might filter out speech
+            intent.putExtra("android.speech.extra.ENABLE_FORMATTING", false);
+            intent.putExtra("android.speech.extra.MASK_OFFENSIVE_WORDS", false);
 
             isListening = true;
             speechRecognizer.startListening(intent);
@@ -156,9 +180,11 @@ public class VoiceProcessor implements RecognitionListener {
         });
     }
 
+    private boolean retryWithDifferentModel = false;
+    
     private void retryIfNeeded(String error) {
         if (retryCount < MAX_RETRIES && 
-            (error.contains("No speech match") || error.contains("Network") || error.contains("timeout"))) {
+            (error.contains("again") || error.contains("Network") || error.contains("retry"))) {
             
             retryCount++;
             Log.w(TAG, "Retrying voice recognition, attempt " + retryCount + "/" + MAX_RETRIES);
@@ -166,19 +192,69 @@ public class VoiceProcessor implements RecognitionListener {
             // Wait a bit before retrying
             mainHandler.postDelayed(() -> {
                 if (!isListening) {
-                    startListening();
+                    startListeningWithRetry();
                 }
-            }, 1000);
+            }, 500);
         } else {
             retryCount = 0;
+            retryWithDifferentModel = false;
             notifyError(error);
+        }
+    }
+    
+    private void startListeningWithRetry() {
+        if (retryWithDifferentModel) {
+            // Try with command and search model instead
+            startListeningWithModel(RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            retryWithDifferentModel = false;
+        } else {
+            startListening();
+        }
+    }
+    
+    private void startListeningWithModel(String model) {
+        if (isListening) {
+            Log.w(TAG, "Already listening, ignoring start request");
+            return;
+        }
+
+        if (speechRecognizer == null) {
+            Log.e(TAG, "SpeechRecognizer is null, attempting to reinitialize");
+            initializeSpeechRecognizer();
+            if (speechRecognizer == null) {
+                notifyError("Failed to initialize speech recognizer");
+                return;
+            }
+        }
+        
+        try {
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, model);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
+            intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.getPackageName());
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 10);
+            intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            
+            isListening = true;
+            speechRecognizer.startListening(intent);
+            Log.d(TAG, "Started listening with model: " + model);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to start listening", e);
+            isListening = false;
+            notifyError("Failed to start voice recognition: " + e.getMessage());
         }
     }
 
     // RecognitionListener implementation
     @Override
     public void onReadyForSpeech(Bundle params) {
-        Log.d(TAG, "Ready for speech");
+        Log.d(TAG, "Ready for speech - microphone is active and listening");
+        // Log audio parameters
+        if (params != null) {
+            for (String key : params.keySet()) {
+                Log.d(TAG, "Audio param: " + key + " = " + params.get(key));
+            }
+        }
         notifyOnMainThread(() -> {
             if (listener != null) {
                 listener.onVoiceReady();
@@ -198,7 +274,16 @@ public class VoiceProcessor implements RecognitionListener {
 
     @Override
     public void onRmsChanged(float rmsdB) {
-        // Optional: could use this for voice level indicators
+        // Log RMS to verify audio is being captured
+        if (rmsdB > -2.0f) {
+            Log.v(TAG, "Audio level: " + rmsdB + " dB");
+            // Notify listener of audio level for UI feedback
+            if (listener != null && rmsdB > 0) {
+                notifyOnMainThread(() -> {
+                    // You could add an onAudioLevel callback to the listener interface
+                });
+            }
+        }
     }
 
     @Override
@@ -219,14 +304,45 @@ public class VoiceProcessor implements RecognitionListener {
         
         // Log additional diagnostic information
         Log.e(TAG, "Error details - isListening: " + isListening + ", retryCount: " + retryCount);
+        Log.e(TAG, "Last partial result: " + lastPartialResult);
         
         // Handle specific errors with retry logic
         if (error == SpeechRecognizer.ERROR_NO_MATCH) {
-            retryIfNeeded("No speech match detected - please speak clearly");
+            // Check if we had any partial results
+            if (!lastPartialResult.isEmpty() && 
+                (System.currentTimeMillis() - lastPartialResultTime < 1000)) {
+                // Use the partial result as final
+                Log.w(TAG, "No final match, but using partial: " + lastPartialResult);
+                String result = lastPartialResult;
+                lastPartialResult = "";
+                isListening = false;
+                notifyOnMainThread(() -> {
+                    if (listener != null) {
+                        listener.onVoiceResult(result);
+                    }
+                });
+                return;
+            }
+            
+            Log.w(TAG, "No speech match - retrying silently");
+            if (retryCount < 2) {
+                retryCount++;
+                mainHandler.postDelayed(this::startListening, 350);
+                return;
+            }
+            retryCount = 0;
+            // After retries, provide gentle notice
+            notifyError("No speech detected");
         } else if (error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
             retryIfNeeded("Network error - retrying...");
         } else if (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            retryIfNeeded("Speech timeout - please try speaking again");
+            if (retryCount < 2) {
+                retryCount++;
+                mainHandler.postDelayed(this::startListening, 350);
+            } else {
+                retryCount = 0;
+                notifyError("No speech detected");
+            }
         } else if (error == SpeechRecognizer.ERROR_AUDIO) {
             // Audio errors need reinit
             initializeSpeechRecognizer();

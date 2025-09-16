@@ -3,52 +3,52 @@ const path = require('path');
 const fs = require('fs').promises;
 
 class WhisperSTTService {
-    constructor(options = {}) {
-        this.pythonPath = options.pythonPath || path.join(__dirname, '../../venv/bin/python');
-        this.sttScript = path.join(__dirname, 'whisper_stt.py');
-        this.isInitialized = false;
-        this.processingQueue = [];
-        this.isProcessing = false;
+  constructor(options = {}) {
+    this.pythonPath = options.pythonPath || path.join(__dirname, '../../venv/bin/python');
+    this.sttScript = path.join(__dirname, 'whisper_stt.py');
+    this.isInitialized = false;
+    this.processingQueue = [];
+    this.isProcessing = false;
+  }
+
+  async initialize() {
+    try {
+      console.log('🎤 Initializing Whisper STT Service...');
+            
+      // Check if Python environment and model exist
+      await this.validateEnvironment();
+            
+      // Pre-load the model by running a quick test
+      await this.warmupModel();
+            
+      this.isInitialized = true;
+      console.log('✅ Whisper STT Service initialized successfully');
+            
+    } catch (error) {
+      console.error('❌ Failed to initialize Whisper STT Service:', error);
+      throw error;
+    }
+  }
+
+  async validateEnvironment() {
+    // Check Python executable
+    try {
+      await fs.access(this.pythonPath);
+    } catch (error) {
+      throw new Error(`Python executable not found at: ${this.pythonPath}`);
     }
 
-    async initialize() {
-        try {
-            console.log('🎤 Initializing Whisper STT Service...');
-            
-            // Check if Python environment and model exist
-            await this.validateEnvironment();
-            
-            // Pre-load the model by running a quick test
-            await this.warmupModel();
-            
-            this.isInitialized = true;
-            console.log('✅ Whisper STT Service initialized successfully');
-            
-        } catch (error) {
-            console.error('❌ Failed to initialize Whisper STT Service:', error);
-            throw error;
-        }
+    // Check STT script
+    try {
+      await fs.access(this.sttScript);
+    } catch (error) {
+      console.log('STT script not found, will create it...');
+      await this.createSTTScript();
     }
+  }
 
-    async validateEnvironment() {
-        // Check Python executable
-        try {
-            await fs.access(this.pythonPath);
-        } catch (error) {
-            throw new Error(`Python executable not found at: ${this.pythonPath}`);
-        }
-
-        // Check STT script
-        try {
-            await fs.access(this.sttScript);
-        } catch (error) {
-            console.log('STT script not found, will create it...');
-            await this.createSTTScript();
-        }
-    }
-
-    async createSTTScript() {
-        const sttScriptContent = `#!/usr/bin/env python3
+  async createSTTScript() {
+    const sttScriptContent = `#!/usr/bin/env python3
 import sys
 import json
 import whisper
@@ -86,103 +86,103 @@ if __name__ == "__main__":
     main()
 `;
 
-        await fs.writeFile(this.sttScript, sttScriptContent);
-        console.log('✅ Created Whisper STT script');
-    }
+    await fs.writeFile(this.sttScript, sttScriptContent);
+    console.log('✅ Created Whisper STT script');
+  }
 
-    async warmupModel() {
-        // Create a short silent audio file for warmup
-        const warmupAudioPath = path.join(__dirname, '../../temp/warmup.wav');
-        await fs.mkdir(path.dirname(warmupAudioPath), { recursive: true });
+  async warmupModel() {
+    // Create a short silent audio file for warmup
+    const warmupAudioPath = path.join(__dirname, '../../temp/warmup.wav');
+    await fs.mkdir(path.dirname(warmupAudioPath), { recursive: true });
         
-        // Simple warmup - actual implementation would create a short audio file
-        console.log('🔥 Warming up Whisper model...');
-        // This would be implemented with actual audio generation
+    // Simple warmup - actual implementation would create a short audio file
+    console.log('🔥 Warming up Whisper model...');
+    // This would be implemented with actual audio generation
+  }
+
+  async transcribeAudio(audioFilePath) {
+    if (!this.isInitialized) {
+      throw new Error('STT Service not initialized');
     }
 
-    async transcribeAudio(audioFilePath) {
-        if (!this.isInitialized) {
-            throw new Error('STT Service not initialized');
+    return new Promise((resolve, reject) => {
+      const pythonProcess = spawn(this.pythonPath, [
+        this.sttScript,
+        audioFilePath
+      ]);
+
+      let output = '';
+      let errorOutput = '';
+
+      pythonProcess.stdout.on('data', (data) => {
+        output += data.toString();
+      });
+
+      pythonProcess.stderr.on('data', (data) => {
+        errorOutput += data.toString();
+        console.log('STT Debug:', data.toString());
+      });
+
+      pythonProcess.on('close', (code) => {
+        if (code === 0) {
+          try {
+            const result = JSON.parse(output.trim());
+            resolve(result);
+          } catch (error) {
+            reject(new Error(`Failed to parse STT output: ${output}`));
+          }
+        } else {
+          reject(new Error(`STT process failed: ${errorOutput}`));
         }
+      });
 
-        return new Promise((resolve, reject) => {
-            const pythonProcess = spawn(this.pythonPath, [
-                this.sttScript,
-                audioFilePath
-            ]);
+      pythonProcess.on('error', (error) => {
+        reject(new Error(`Failed to start STT process: ${error.message}`));
+      });
+    });
+  }
 
-            let output = '';
-            let errorOutput = '';
+  async transcribeBuffer(audioBuffer, format = 'wav') {
+    // Save buffer to temporary file
+    const tempFilePath = path.join(__dirname, '../../temp', `audio_${Date.now()}.${format}`);
+    await fs.mkdir(path.dirname(tempFilePath), { recursive: true });
+    await fs.writeFile(tempFilePath, audioBuffer);
 
-            pythonProcess.stdout.on('data', (data) => {
-                output += data.toString();
-            });
-
-            pythonProcess.stderr.on('data', (data) => {
-                errorOutput += data.toString();
-                console.log('STT Debug:', data.toString());
-            });
-
-            pythonProcess.on('close', (code) => {
-                if (code === 0) {
-                    try {
-                        const result = JSON.parse(output.trim());
-                        resolve(result);
-                    } catch (error) {
-                        reject(new Error(`Failed to parse STT output: ${output}`));
-                    }
-                } else {
-                    reject(new Error(`STT process failed: ${errorOutput}`));
-                }
-            });
-
-            pythonProcess.on('error', (error) => {
-                reject(new Error(`Failed to start STT process: ${error.message}`));
-            });
-        });
+    try {
+      const result = await this.transcribeAudio(tempFilePath);
+      return result;
+    } finally {
+      // Clean up temporary file
+      try {
+        await fs.unlink(tempFilePath);
+      } catch (error) {
+        console.warn('Failed to clean up temp file:', error);
+      }
     }
+  }
 
-    async transcribeBuffer(audioBuffer, format = 'wav') {
-        // Save buffer to temporary file
-        const tempFilePath = path.join(__dirname, '../../temp', `audio_${Date.now()}.${format}`);
-        await fs.mkdir(path.dirname(tempFilePath), { recursive: true });
-        await fs.writeFile(tempFilePath, audioBuffer);
-
-        try {
-            const result = await this.transcribeAudio(tempFilePath);
-            return result;
-        } finally {
-            // Clean up temporary file
-            try {
-                await fs.unlink(tempFilePath);
-            } catch (error) {
-                console.warn('Failed to clean up temp file:', error);
-            }
-        }
-    }
-
-    async processVoiceCommand(audioData) {
-        try {
-            const transcriptionResult = await this.transcribeBuffer(audioData);
+  async processVoiceCommand(audioData) {
+    try {
+      const transcriptionResult = await this.transcribeBuffer(audioData);
             
-            if (transcriptionResult.success) {
-                return {
-                    success: true,
-                    text: transcriptionResult.transcription,
-                    confidence: transcriptionResult.confidence
-                };
-            } else {
-                throw new Error(transcriptionResult.error);
-            }
-        } catch (error) {
-            console.error('Voice command processing error:', error);
-            return {
-                success: false,
-                text: '',
-                error: error.message
-            };
-        }
+      if (transcriptionResult.success) {
+        return {
+          success: true,
+          text: transcriptionResult.transcription,
+          confidence: transcriptionResult.confidence
+        };
+      } else {
+        throw new Error(transcriptionResult.error);
+      }
+    } catch (error) {
+      console.error('Voice command processing error:', error);
+      return {
+        success: false,
+        text: '',
+        error: error.message
+      };
     }
+  }
 }
 
 module.exports = WhisperSTTService;

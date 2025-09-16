@@ -3,6 +3,7 @@ package com.aicarbot.app.config;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
+import com.aicarbot.app.BuildConfig;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKeys;
 
@@ -17,6 +18,7 @@ public class PicovoiceConfig {
     private static final String TAG = "PicovoiceConfig";
     private static final String PREF_FILENAME = "picovoice_secure_prefs";
     private static final String KEY_ACCESS_TOKEN = "picovoice_access_key";
+    private static final String KEY_SENSITIVITY = "picovoice_sensitivity";
     
     // Default demo access key (replace with your actual key)
     // Get your free access key from: https://console.picovoice.ai/
@@ -70,6 +72,12 @@ public class PicovoiceConfig {
                 Log.d(TAG, "Using Picovoice access key from environment variable");
                 return envKey;
             }
+
+            // Then try from BuildConfig (injected at build time via Gradle)
+            if (BuildConfig.PICOVOICE_ACCESS_KEY != null && !BuildConfig.PICOVOICE_ACCESS_KEY.isEmpty()) {
+                Log.d(TAG, "Using Picovoice access key from BuildConfig");
+                return BuildConfig.PICOVOICE_ACCESS_KEY;
+            }
             
             // Finally, try to get from secure storage
             String storedKey = securePrefs.getString(KEY_ACCESS_TOKEN, DEFAULT_ACCESS_KEY);
@@ -85,6 +93,25 @@ public class PicovoiceConfig {
             Log.e(TAG, "Error retrieving Picovoice access key", e);
             return DEFAULT_ACCESS_KEY;
         }
+    }
+
+    /** Sensitivity 0.1 - 0.95, default 0.8 */
+    public float getSensitivity() {
+        try {
+            String raw = securePrefs.getString(KEY_SENSITIVITY, "0.8");
+            float s = Float.parseFloat(raw);
+            if (s < 0.1f) s = 0.1f;
+            if (s > 0.95f) s = 0.95f;
+            return s;
+        } catch (Exception e) {
+            return 0.8f;
+        }
+    }
+
+    public void setSensitivity(float value) {
+        if (value < 0.1f) value = 0.1f;
+        if (value > 0.95f) value = 0.95f;
+        securePrefs.edit().putString(KEY_SENSITIVITY, String.valueOf(value)).apply();
     }
 
     /**

@@ -1,0 +1,9 @@
+// Update these in CarBotApiService.java
+
+// OLD (requires npm start):
+private static final String BASE_URL = "http://localhost:3000";
+
+// NEW (no npm start needed!):
+private static final String BASE_URL = "https://your-app.vercel.app";
+
+// The app will now connect to your cloud backend automatically!

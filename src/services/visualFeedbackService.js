@@ -1,53 +1,53 @@
 const EventEmitter = require('events');
 
 class VisualFeedbackService extends EventEmitter {
-    constructor(options = {}) {
-        super();
+  constructor(options = {}) {
+    super();
         
-        this.options = {
-            enableLED: options.enableLED ?? true,
-            enableScreen: options.enableScreen ?? true,
-            ledBrightness: options.ledBrightness || 255,
-            animationSpeed: options.animationSpeed || 100,
-            colors: {
-                idle: '#00FF00',      // Green - ready
-                listening: '#0080FF', // Blue - listening
-                processing: '#FF8000', // Orange - processing
-                speaking: '#FF0040',   // Red - speaking
-                error: '#FF0000',      // Red - error
-                muted: '#808080',      // Gray - muted
-                ...options.colors
-            },
-            ...options
-        };
+    this.options = {
+      enableLED: options.enableLED ?? true,
+      enableScreen: options.enableScreen ?? true,
+      ledBrightness: options.ledBrightness || 255,
+      animationSpeed: options.animationSpeed || 100,
+      colors: {
+        idle: '#00FF00',      // Green - ready
+        listening: '#0080FF', // Blue - listening
+        processing: '#FF8000', // Orange - processing
+        speaking: '#FF0040',   // Red - speaking
+        error: '#FF0000',      // Red - error
+        muted: '#808080',      // Gray - muted
+        ...options.colors
+      },
+      ...options
+    };
         
-        this.currentState = 'idle';
-        this.animationFrame = null;
-        this.pulseDirection = 1;
-        this.pulseValue = 0;
-        this.isAnimating = false;
+    this.currentState = 'idle';
+    this.animationFrame = null;
+    this.pulseDirection = 1;
+    this.pulseValue = 0;
+    this.isAnimating = false;
         
-        this.screenElement = null;
-        this.ledController = null;
+    this.screenElement = null;
+    this.ledController = null;
         
-        this.initializeDisplay();
-    }
+    this.initializeDisplay();
+  }
     
-    initializeDisplay() {
-        if (this.options.enableScreen) {
-            this.createScreenDisplay();
-        }
-        
-        if (this.options.enableLED) {
-            this.initializeLEDController();
-        }
+  initializeDisplay() {
+    if (this.options.enableScreen) {
+      this.createScreenDisplay();
     }
+        
+    if (this.options.enableLED) {
+      this.initializeLEDController();
+    }
+  }
     
-    createScreenDisplay() {
-        if (typeof document !== 'undefined') {
-            this.screenElement = document.createElement('div');
-            this.screenElement.id = 'carbot-visual-feedback';
-            this.screenElement.style.cssText = `
+  createScreenDisplay() {
+    if (typeof document !== 'undefined') {
+      this.screenElement = document.createElement('div');
+      this.screenElement.id = 'carbot-visual-feedback';
+      this.screenElement.style.cssText = `
                 position: fixed;
                 top: 20px;
                 right: 20px;
@@ -67,157 +67,157 @@ class VisualFeedbackService extends EventEmitter {
                 text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
             `;
             
-            document.body.appendChild(this.screenElement);
-        }
+      document.body.appendChild(this.screenElement);
     }
+  }
     
-    initializeLEDController() {
-        this.ledController = {
-            setColor: (color, brightness = this.options.ledBrightness) => {
-                this.emit('ledChange', { color, brightness });
-            },
+  initializeLEDController() {
+    this.ledController = {
+      setColor: (color, brightness = this.options.ledBrightness) => {
+        this.emit('ledChange', { color, brightness });
+      },
             
-            pulse: (color, speed = this.options.animationSpeed) => {
-                this.emit('ledPulse', { color, speed });
-            },
+      pulse: (color, speed = this.options.animationSpeed) => {
+        this.emit('ledPulse', { color, speed });
+      },
             
-            breathe: (color, speed = this.options.animationSpeed) => {
-                this.emit('ledBreathe', { color, speed });
-            }
-        };
-    }
+      breathe: (color, speed = this.options.animationSpeed) => {
+        this.emit('ledBreathe', { color, speed });
+      }
+    };
+  }
     
-    setState(state, options = {}) {
-        const previousState = this.currentState;
-        this.currentState = state;
+  setState(state, options = {}) {
+    const previousState = this.currentState;
+    this.currentState = state;
         
-        this.emit('stateChange', {
-            from: previousState,
-            to: state,
-            timestamp: Date.now()
-        });
+    this.emit('stateChange', {
+      from: previousState,
+      to: state,
+      timestamp: Date.now()
+    });
         
-        this.updateVisualDisplay(state, options);
-    }
+    this.updateVisualDisplay(state, options);
+  }
     
-    updateVisualDisplay(state, options = {}) {
-        const color = this.options.colors[state] || this.options.colors.idle;
-        const icon = this.getStateIcon(state);
+  updateVisualDisplay(state, options = {}) {
+    const color = this.options.colors[state] || this.options.colors.idle;
+    const icon = this.getStateIcon(state);
         
-        if (this.screenElement) {
-            this.updateScreenDisplay(color, icon, state, options);
-        }
-        
-        if (this.ledController) {
-            this.updateLEDDisplay(color, state, options);
-        }
+    if (this.screenElement) {
+      this.updateScreenDisplay(color, icon, state, options);
     }
-    
-    updateScreenDisplay(color, icon, state, options) {
-        this.screenElement.style.background = color;
-        this.screenElement.textContent = icon;
         
-        this.screenElement.style.transform = 'scale(1.1)';
-        setTimeout(() => {
-            this.screenElement.style.transform = 'scale(1)';
-        }, 150);
-        
-        if (state === 'listening' || state === 'processing') {
-            this.startScreenAnimation(state);
-        } else {
-            this.stopScreenAnimation();
-        }
-        
-        if (options.message) {
-            this.showMessage(options.message);
-        }
+    if (this.ledController) {
+      this.updateLEDDisplay(color, state, options);
     }
+  }
     
-    updateLEDDisplay(color, state, options) {
-        switch (state) {
-            case 'listening':
-                this.ledController.pulse(color, 300);
-                break;
-            case 'processing':
-                this.ledController.breathe(color, 500);
-                break;
-            case 'speaking':
-                this.ledController.pulse(color, 200);
-                break;
-            case 'error':
-                this.ledController.pulse(color, 100);
-                setTimeout(() => this.setState('idle'), 2000);
-                break;
-            default:
-                this.ledController.setColor(color);
-        }
-    }
-    
-    getStateIcon(state) {
-        const icons = {
-            idle: '●',
-            listening: '🎤',
-            processing: '⚙️',
-            speaking: '🔊',
-            error: '⚠️',
-            muted: '🔇'
-        };
+  updateScreenDisplay(color, icon, state, options) {
+    this.screenElement.style.background = color;
+    this.screenElement.textContent = icon;
         
-        return icons[state] || '●';
-    }
-    
-    startScreenAnimation(type) {
-        if (this.isAnimating) return;
+    this.screenElement.style.transform = 'scale(1.1)';
+    setTimeout(() => {
+      this.screenElement.style.transform = 'scale(1)';
+    }, 150);
         
-        this.isAnimating = true;
+    if (state === 'listening' || state === 'processing') {
+      this.startScreenAnimation(state);
+    } else {
+      this.stopScreenAnimation();
+    }
+        
+    if (options.message) {
+      this.showMessage(options.message);
+    }
+  }
+    
+  updateLEDDisplay(color, state, options) {
+    switch (state) {
+    case 'listening':
+      this.ledController.pulse(color, 300);
+      break;
+    case 'processing':
+      this.ledController.breathe(color, 500);
+      break;
+    case 'speaking':
+      this.ledController.pulse(color, 200);
+      break;
+    case 'error':
+      this.ledController.pulse(color, 100);
+      setTimeout(() => this.setState('idle'), 2000);
+      break;
+    default:
+      this.ledController.setColor(color);
+    }
+  }
+    
+  getStateIcon(state) {
+    const icons = {
+      idle: '●',
+      listening: '🎤',
+      processing: '⚙️',
+      speaking: '🔊',
+      error: '⚠️',
+      muted: '🔇'
+    };
+        
+    return icons[state] || '●';
+  }
+    
+  startScreenAnimation(type) {
+    if (this.isAnimating) return;
+        
+    this.isAnimating = true;
+    this.pulseValue = 0;
+    this.pulseDirection = 1;
+        
+    const animate = () => {
+      if (!this.isAnimating) return;
+            
+      this.pulseValue += this.pulseDirection * 0.05;
+            
+      if (this.pulseValue >= 1) {
+        this.pulseValue = 1;
+        this.pulseDirection = -1;
+      } else if (this.pulseValue <= 0) {
         this.pulseValue = 0;
         this.pulseDirection = 1;
-        
-        const animate = () => {
-            if (!this.isAnimating) return;
+      }
             
-            this.pulseValue += this.pulseDirection * 0.05;
-            
-            if (this.pulseValue >= 1) {
-                this.pulseValue = 1;
-                this.pulseDirection = -1;
-            } else if (this.pulseValue <= 0) {
-                this.pulseValue = 0;
-                this.pulseDirection = 1;
-            }
-            
-            if (this.screenElement) {
-                const scale = 1 + (this.pulseValue * 0.2);
-                const opacity = 0.7 + (this.pulseValue * 0.3);
+      if (this.screenElement) {
+        const scale = 1 + (this.pulseValue * 0.2);
+        const opacity = 0.7 + (this.pulseValue * 0.3);
                 
-                this.screenElement.style.transform = `scale(${scale})`;
-                this.screenElement.style.opacity = opacity;
-            }
+        this.screenElement.style.transform = `scale(${scale})`;
+        this.screenElement.style.opacity = opacity;
+      }
             
-            this.animationFrame = requestAnimationFrame(animate);
-        };
+      this.animationFrame = requestAnimationFrame(animate);
+    };
         
-        animate();
-    }
+    animate();
+  }
     
-    stopScreenAnimation() {
-        this.isAnimating = false;
-        if (this.animationFrame) {
-            cancelAnimationFrame(this.animationFrame);
-            this.animationFrame = null;
-        }
-        
-        if (this.screenElement) {
-            this.screenElement.style.transform = 'scale(1)';
-            this.screenElement.style.opacity = '1';
-        }
+  stopScreenAnimation() {
+    this.isAnimating = false;
+    if (this.animationFrame) {
+      cancelAnimationFrame(this.animationFrame);
+      this.animationFrame = null;
     }
-    
-    showMessage(message, duration = 3000) {
-        if (!this.screenElement) return;
         
-        const messageElement = document.createElement('div');
-        messageElement.style.cssText = `
+    if (this.screenElement) {
+      this.screenElement.style.transform = 'scale(1)';
+      this.screenElement.style.opacity = '1';
+    }
+  }
+    
+  showMessage(message, duration = 3000) {
+    if (!this.screenElement) return;
+        
+    const messageElement = document.createElement('div');
+    messageElement.style.cssText = `
             position: fixed;
             top: 90px;
             right: 20px;
@@ -231,24 +231,24 @@ class VisualFeedbackService extends EventEmitter {
             animation: fadeInOut ${duration}ms ease-in-out;
         `;
         
-        messageElement.textContent = message;
-        document.body.appendChild(messageElement);
+    messageElement.textContent = message;
+    document.body.appendChild(messageElement);
         
-        setTimeout(() => {
-            if (messageElement.parentNode) {
-                messageElement.parentNode.removeChild(messageElement);
-            }
-        }, duration);
-    }
+    setTimeout(() => {
+      if (messageElement.parentNode) {
+        messageElement.parentNode.removeChild(messageElement);
+      }
+    }, duration);
+  }
     
-    showEnergyLevel(energy) {
-        if (!this.screenElement) return;
+  showEnergyLevel(energy) {
+    if (!this.screenElement) return;
         
-        const energyBar = this.screenElement.querySelector('.energy-bar');
-        if (!energyBar) {
-            const bar = document.createElement('div');
-            bar.className = 'energy-bar';
-            bar.style.cssText = `
+    const energyBar = this.screenElement.querySelector('.energy-bar');
+    if (!energyBar) {
+      const bar = document.createElement('div');
+      bar.className = 'energy-bar';
+      bar.style.cssText = `
                 position: absolute;
                 bottom: -5px;
                 left: 50%;
@@ -260,89 +260,89 @@ class VisualFeedbackService extends EventEmitter {
                 overflow: hidden;
             `;
             
-            const fill = document.createElement('div');
-            fill.className = 'energy-fill';
-            fill.style.cssText = `
+      const fill = document.createElement('div');
+      fill.className = 'energy-fill';
+      fill.style.cssText = `
                 height: 100%;
                 background: #00FF00;
                 width: 0%;
                 transition: width 0.1s ease;
             `;
             
-            bar.appendChild(fill);
-            this.screenElement.appendChild(bar);
-        }
-        
-        const fill = this.screenElement.querySelector('.energy-fill');
-        if (fill) {
-            const percentage = Math.min(100, energy * 100);
-            fill.style.width = `${percentage}%`;
-            
-            const hue = Math.max(0, 120 - (percentage * 1.2));
-            fill.style.background = `hsl(${hue}, 100%, 50%)`;
-        }
+      bar.appendChild(fill);
+      this.screenElement.appendChild(bar);
     }
-    
-    showWaveform(audioData) {
-        if (!this.screenElement || !audioData) return;
         
-        let canvas = this.screenElement.querySelector('canvas');
-        if (!canvas) {
-            canvas = document.createElement('canvas');
-            canvas.width = 54;
-            canvas.height = 54;
-            canvas.style.cssText = `
+    const fill = this.screenElement.querySelector('.energy-fill');
+    if (fill) {
+      const percentage = Math.min(100, energy * 100);
+      fill.style.width = `${percentage}%`;
+            
+      const hue = Math.max(0, 120 - (percentage * 1.2));
+      fill.style.background = `hsl(${hue}, 100%, 50%)`;
+    }
+  }
+    
+  showWaveform(audioData) {
+    if (!this.screenElement || !audioData) return;
+        
+    let canvas = this.screenElement.querySelector('canvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.width = 54;
+      canvas.height = 54;
+      canvas.style.cssText = `
                 position: absolute;
                 top: 3px;
                 left: 3px;
                 border-radius: 50%;
                 opacity: 0.7;
             `;
-            this.screenElement.appendChild(canvas);
-        }
+      this.screenElement.appendChild(canvas);
+    }
         
-        const ctx = canvas.getContext('2d');
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
         
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        const radius = 20;
+    const centerX = canvas.width / 2;
+    const centerY = canvas.height / 2;
+    const radius = 20;
         
-        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
         
-        for (let i = 0; i < audioData.length; i += 8) {
-            const angle = (i / audioData.length) * Math.PI * 2;
-            const amplitude = Math.abs(audioData[i]) * radius;
-            const x = centerX + Math.cos(angle) * (radius + amplitude);
-            const y = centerY + Math.sin(angle) * (radius + amplitude);
+    for (let i = 0; i < audioData.length; i += 8) {
+      const angle = (i / audioData.length) * Math.PI * 2;
+      const amplitude = Math.abs(audioData[i]) * radius;
+      const x = centerX + Math.cos(angle) * (radius + amplitude);
+      const y = centerY + Math.sin(angle) * (radius + amplitude);
             
-            if (i === 0) {
-                ctx.moveTo(x, y);
-            } else {
-                ctx.lineTo(x, y);
-            }
-        }
-        
-        ctx.closePath();
-        ctx.stroke();
+      if (i === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
     }
+        
+    ctx.closePath();
+    ctx.stroke();
+  }
     
-    destroy() {
-        this.stopScreenAnimation();
+  destroy() {
+    this.stopScreenAnimation();
         
-        if (this.screenElement && this.screenElement.parentNode) {
-            this.screenElement.parentNode.removeChild(this.screenElement);
-        }
-        
-        this.removeAllListeners();
+    if (this.screenElement && this.screenElement.parentNode) {
+      this.screenElement.parentNode.removeChild(this.screenElement);
     }
+        
+    this.removeAllListeners();
+  }
 }
 
 if (typeof document !== 'undefined') {
-    const style = document.createElement('style');
-    style.textContent = `
+  const style = document.createElement('style');
+  style.textContent = `
         @keyframes fadeInOut {
             0% { opacity: 0; transform: translateY(10px); }
             10% { opacity: 1; transform: translateY(0); }
@@ -350,7 +350,7 @@ if (typeof document !== 'undefined') {
             100% { opacity: 0; transform: translateY(-10px); }
         }
     `;
-    document.head.appendChild(style);
+  document.head.appendChild(style);
 }
 
 module.exports = VisualFeedbackService;

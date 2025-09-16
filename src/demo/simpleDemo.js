@@ -14,29 +14,29 @@ console.log('📋 Available AI Providers:');
 console.log('');
 console.log('🌟 RECOMMENDED (Best for CarBot):');
 providers
-    .filter(p => p.recommended)
-    .forEach((provider, index) => {
-        const freeTag = provider.free ? '🆓 FREE' : '💰 PAID';
-        console.log(`${index + 1}. ${provider.displayName} (${freeTag})`);
-        console.log(`   ${provider.description}`);
-        console.log(`   Get API key: ${provider.url}`);
-        console.log('');
-    });
+  .filter(p => p.recommended)
+  .forEach((provider, index) => {
+    const freeTag = provider.free ? '🆓 FREE' : '💰 PAID';
+    console.log(`${index + 1}. ${provider.displayName} (${freeTag})`);
+    console.log(`   ${provider.description}`);
+    console.log(`   Get API key: ${provider.url}`);
+    console.log('');
+  });
 
 console.log('⚡ ALTERNATIVES:');
 providers
-    .filter(p => !p.recommended)
-    .forEach((provider, index) => {
-        const freeTag = provider.free ? '🆓 FREE' : '💰 PAID';
-        console.log(`${index + 4}. ${provider.displayName} (${freeTag})`);
-        console.log(`   ${provider.description}`);
-        if (provider.name === 'ollama') {
-            console.log(`   Install locally: ${provider.url}`);
-        } else {
-            console.log(`   Get API key: ${provider.url}`);
-        }
-        console.log('');
-    });
+  .filter(p => !p.recommended)
+  .forEach((provider, index) => {
+    const freeTag = provider.free ? '🆓 FREE' : '💰 PAID';
+    console.log(`${index + 4}. ${provider.displayName} (${freeTag})`);
+    console.log(`   ${provider.description}`);
+    if (provider.name === 'ollama') {
+      console.log(`   Install locally: ${provider.url}`);
+    } else {
+      console.log(`   Get API key: ${provider.url}`);
+    }
+    console.log('');
+  });
 
 console.log('🔧 How to configure:');
 console.log('===================');
@@ -66,33 +66,33 @@ console.log('============================');
 console.log('');
 
 async function testFallback() {
-    const ai = new AIProvider({ provider: 'openai' });
+  const ai = new AIProvider({ provider: 'openai' });
     
-    const testMessages = [
-        {
-            role: 'system',
-            content: 'You are CarBot, a car assistant.'
-        },
-        {
-            role: 'user',
-            content: 'Navigate to the nearest gas station'
-        }
-    ];
-    
-    try {
-        console.log('💭 User: "Navigate to the nearest gas station"');
-        console.log('🔄 No API keys configured, using fallback...');
-        
-        const response = await ai.generateResponse(testMessages);
-        
-        console.log(`🤖 CarBot: "${response.content}"`);
-        console.log(`📡 Provider: ${response.provider}`);
-        console.log('');
-        console.log('✅ Fallback system working! CarBot will respond even without API keys.');
-        
-    } catch (error) {
-        console.log('❌ Error:', error.message);
+  const testMessages = [
+    {
+      role: 'system',
+      content: 'You are CarBot, a car assistant.'
+    },
+    {
+      role: 'user',
+      content: 'Navigate to the nearest gas station'
     }
+  ];
+    
+  try {
+    console.log('💭 User: "Navigate to the nearest gas station"');
+    console.log('🔄 No API keys configured, using fallback...');
+        
+    const response = await ai.generateResponse(testMessages);
+        
+    console.log(`🤖 CarBot: "${response.content}"`);
+    console.log(`📡 Provider: ${response.provider}`);
+    console.log('');
+    console.log('✅ Fallback system working! CarBot will respond even without API keys.');
+        
+  } catch (error) {
+    console.log('❌ Error:', error.message);
+  }
 }
 
 testFallback();
