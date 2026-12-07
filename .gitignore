@@ -41,3 +41,4 @@ service-account-*.json
 *.tmp
 *.temp
 node_modules
+local.properties

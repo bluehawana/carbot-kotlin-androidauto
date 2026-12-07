@@ -4,7 +4,7 @@
 
 ### 1. **Google Gemini API** ✅
 - **Status**: Working
-- **API Key**: `REDACTED_ROTATE_ME`
+- **API Key**: `YOUR_GEMINI_API_KEY`
 - **Provider**: Set as current AI provider
 - **Model**: gemini-1.5-flash
 - **Usage**: AI responses in the app
@@ -47,7 +47,7 @@
 ```bash
 # .env configuration
 AI_PROVIDER=gemini
-GEMINI_API_KEY=REDACTED_ROTATE_ME
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 ```
 
 ## 🧪 Testing Commands

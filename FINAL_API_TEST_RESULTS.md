@@ -13,7 +13,7 @@
 
 ### Current Configuration:
 - **AI Provider**: `gemini` ✅
-- **API Key**: `REDACTED_ROTATE_ME` ✅
+- **API Key**: `YOUR_GEMINI_API_KEY` ✅
 - **Model**: `gemini-1.5-flash` ✅
 - **Backend**: Ready to start
 
